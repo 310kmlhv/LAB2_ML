@@ -25,6 +25,9 @@ from mujoco_playground import registry, wrapper_torch
 from rsl_rl.runners import OnPolicyRunner
 
 from config import ENV_NAME, build_runner_cfg
+from compat_rsl_rl3 import patch_playground_wrapper
+
+patch_playground_wrapper(wrapper_torch)
 
 
 jax.config.update("jax_default_matmul_precision", "highest")
@@ -46,6 +49,10 @@ def parse_args() -> argparse.Namespace:
                         help="Интервал сохранения чекпоинтов (default: 50)")
     parser.add_argument("--seed", type=int, default=1,
                         help="Random seed (default: 1)")
+    parser.add_argument("--box_target", type=float, default=None,
+                        help="Override reward scale box_target (default: environment config)")
+    parser.add_argument("--robot_target_qpos", type=float, default=None,
+                        help="Override reward scale robot_target_qpos (default: environment config)")
     return parser.parse_args()
 
 
@@ -83,6 +90,17 @@ def main():
 
     env_cfg = registry.get_default_config(ENV_NAME)
     apply_mjx_overrides_to_playground_cfg(env_cfg)
+    reward_overrides = {
+        "box_target": args.box_target,
+        "robot_target_qpos": args.robot_target_qpos,
+    }
+    with env_cfg.unlocked():
+        for reward_name, reward_value in reward_overrides.items():
+            if reward_value is not None:
+                if reward_name not in env_cfg.reward_config.scales:
+                    raise ValueError(f"Unknown reward component: {reward_name}")
+                env_cfg.reward_config.scales[reward_name] = reward_value
+                print(f"Переопределена награда {reward_name}={reward_value}")
     raw_env = registry.load(ENV_NAME, config=env_cfg)
 
     brax_env = wrapper_torch.RSLRLBraxWrapper(

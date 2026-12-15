@@ -24,6 +24,9 @@ from mujoco_playground import registry, wrapper_torch
 from rsl_rl.runners import OnPolicyRunner
 
 from config import ENV_NAME, build_runner_cfg
+from compat_rsl_rl3 import patch_playground_wrapper
+
+patch_playground_wrapper(wrapper_torch)
 
 
 jax.config.update("jax_default_matmul_precision", "highest")
@@ -285,9 +288,12 @@ def run_record(env, policy, args, env_cfg, is_dict_obs, record_path: str):
               f"reward = {total_reward:.2f}, захват: {grasp_mark}, "
               f"успех: {success_mark} (расстояние до цели = {final_pos_err:.3f} м, threshold = {SUCCESS_THRESHOLD:.2f} м)")
 
-        traj_subset = trajectory[::render_every]
-        frames = env.render(traj_subset, height=480, width=640)
-        all_frames.extend(frames)
+        # Evaluate every requested episode, but keep the video compact and
+        # practical on headless Colab: render the first episode only.
+        if ep == 0:
+            traj_subset = trajectory[::render_every]
+            frames = env.render(traj_subset, height=480, width=640)
+            all_frames.extend(frames)
 
     n = len(total_rewards)
     mean_reward = sum(total_rewards) / n

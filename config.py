@@ -16,38 +16,16 @@ INIT_NOISE_STD     = 1.0
 
 
 def build_runner_cfg(obs_size) -> dict:
-    """Строит конфиг OnPolicyRunner для RSL-RL 3.x.
-
-    Args:
-        obs_size: raw_env.observation_size — int или dict (асимметричные obs).
-
-    Returns:
-        Словарь, готовый для передачи в OnPolicyRunner(..., train_cfg=...).
-    """
+    """Строит конфиг OnPolicyRunner для RSL-RL 3.x на основе старого Playground cfg."""
     cfg = manipulation_params.rsl_rl_config(ENV_NAME).to_dict()
-
-    # Конвертируем старый формат playground (ключ «policy») в RSL-RL 3.x
-    # (отдельные ключи «actor» и «critic» с полем class_name).
-    print(f"{cfg=}")
-    policy = cfg.pop("policy", {})
-    cfg["actor"] = {
-        "class_name": "rsl_rl.models.mlp_model.MLPModel",
-        "hidden_dims": ACTOR_HIDDEN_DIMS,
+    policy = cfg.get("policy", {})
+    policy.update({
+        "actor_hidden_dims": ACTOR_HIDDEN_DIMS,
+        "critic_hidden_dims": CRITIC_HIDDEN_DIMS,
         "activation": ACTIVATION,
-        "distribution_cfg": {
-            "class_name": "rsl_rl.modules.distribution.GaussianDistribution",
-            "init_std": INIT_NOISE_STD,
-        },
-    }
-    cfg["critic"] = {
-        "class_name": "rsl_rl.models.mlp_model.MLPModel",
-        "hidden_dims": CRITIC_HIDDEN_DIMS,
-        "activation": ACTIVATION,
-    }
-
-    if isinstance(obs_size, dict):
-        cfg["obs_groups"] = {"actor": ["state"], "critic": ["privileged_state"]}
-    else:
-        cfg["obs_groups"] = {"actor": ["state"], "critic": ["state"]}
-    print(f"{cfg=}")
+        "init_noise_std": INIT_NOISE_STD,
+    })
+    cfg["policy"] = policy
+    # MuJoCo Playground supplies the same 66-D state vector to both networks.
+    cfg["obs_groups"] = {"policy": ["state"], "critic": ["state"]}
     return cfg

@@ -207,6 +207,4 @@ marimo/_lsp/
 __marimo__/
 
 # ── Проект: логи, чекпоинты, видео ──
-logs/
-*.mp4
-*.pt
+# Lab 2 requires reproducible logs, checkpoints and inference videos in Git.
